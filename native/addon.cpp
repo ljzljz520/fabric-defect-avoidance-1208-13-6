@@ -236,6 +236,93 @@ napi_value CoverageBatch(napi_env env, napi_callback_info info) {
   return obj;
 }
 
+// clipBatch(blob: Float64Array|number[], offsets: Int32Array|number[],
+//            count: int, segments: int)
+// Stateless batch polygon clipping for the settlement layer. Returns
+// { hitCount, threads, areas, outerAreas, holeAreas } as Float64Arrays.
+napi_value ClipBatch(napi_env env, napi_callback_info info) {
+  size_t argc = 4;
+  napi_value argv[4];
+  napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
+  if (argc < 4) return MakeUndefined(env);
+
+  // Blob: prefer a Float64Array view (zero copy), otherwise read a JS array.
+  const double* blobData = nullptr;
+  std::vector<double> blobCopy;
+  size_t blobLen = 0;
+  napi_typedarray_type bt;
+  size_t btLen = 0;
+  void* btData = nullptr;
+  napi_value btAb;
+  size_t btOffset = 0;
+  if (napi_get_typedarray_info(env, argv[0], &bt, &btLen, &btData, &btAb, &btOffset) == napi_ok &&
+      bt == napi_float64_array) {
+    blobData = (const double*)btData;
+    blobLen = btLen;
+  } else {
+    if (!ReadDoubleArray(env, argv[0], &blobCopy)) return MakeUndefined(env);
+    blobData = blobCopy.data();
+    blobLen = blobCopy.size();
+  }
+
+  const int* offData = nullptr;
+  std::vector<int> offCopy;
+  size_t offLen = 0;
+  napi_typedarray_type ot;
+  size_t otLen = 0;
+  void* otData = nullptr;
+  napi_value otAb;
+  size_t otOffset = 0;
+  if (napi_get_typedarray_info(env, argv[1], &ot, &otLen, &otData, &otAb, &otOffset) == napi_ok &&
+      ot == napi_int32_array) {
+    offData = (const int*)otData;
+    offLen = otLen;
+  } else {
+    if (!ReadIntArray(env, argv[1], &offCopy)) return MakeUndefined(env);
+    offData = offCopy.data();
+    offLen = offCopy.size();
+  }
+
+  int32_t n = 0, seg = 128;
+  GetInt32(env, argv[2], &n);
+  GetInt32(env, argv[3], &seg);
+  if (n < 0 || (size_t)n + 1 > offLen) return MakeUndefined(env);
+
+  std::vector<double> areas((size_t)n, 0.0);
+  std::vector<double> outer((size_t)n, 0.0);
+  std::vector<double> holes((size_t)n, 0.0);
+  int hits = fab_clip_batch(blobData, (int)blobLen, offData, n, seg,
+                            areas.data(), outer.data(), holes.data());
+  int threads = fab_clip_threads();
+
+  napi_value obj, v, abuf;
+  napi_create_object(env, &obj);
+  napi_create_int32(env, hits, &v);
+  napi_set_named_property(env, obj, "hitCount", v);
+  napi_create_int32(env, threads, &v);
+  napi_set_named_property(env, obj, "threads", v);
+
+  auto makeF64 = [&](const std::vector<double>& src) -> napi_value {
+    void* data = nullptr;
+    napi_value arr;
+    napi_create_arraybuffer(env, src.size() * sizeof(double), &data, &abuf);
+    if (!src.empty()) std::memcpy(data, src.data(), src.size() * sizeof(double));
+    napi_create_typedarray(env, napi_float64_array, src.size(), abuf, 0, &arr);
+    return arr;
+  };
+  napi_set_named_property(env, obj, "areas", makeF64(areas));
+  napi_set_named_property(env, obj, "outerAreas", makeF64(outer));
+  napi_set_named_property(env, obj, "holeAreas", makeF64(holes));
+  return obj;
+}
+
+// clipThreads() -> number of OpenMP threads the clip batch uses.
+napi_value ClipThreads(napi_env env, napi_callback_info) {
+  napi_value out;
+  napi_create_int32(env, fab_clip_threads(), &out);
+  return out;
+}
+
 napi_value Init(napi_env env, napi_value exports) {
   napi_property_descriptor desc[] = {
       {"reset", nullptr, Reset, nullptr, nullptr, nullptr, napi_default, nullptr},
@@ -247,6 +334,8 @@ napi_value Init(napi_env env, napi_value exports) {
       {"pieceCaughtCount", nullptr, PieceCaughtCount, nullptr, nullptr, nullptr, napi_default, nullptr},
       {"pieceDiskArea", nullptr, PieceDiskArea, nullptr, nullptr, nullptr, napi_default, nullptr},
       {"coverageBatch", nullptr, CoverageBatch, nullptr, nullptr, nullptr, napi_default, nullptr},
+      {"clipBatch", nullptr, ClipBatch, nullptr, nullptr, nullptr, napi_default, nullptr},
+      {"clipThreads", nullptr, ClipThreads, nullptr, nullptr, nullptr, napi_default, nullptr},
   };
   napi_define_properties(env, exports, sizeof(desc) / sizeof(desc[0]), desc);
   return exports;

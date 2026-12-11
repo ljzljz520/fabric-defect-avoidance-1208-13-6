@@ -50,6 +50,22 @@ FAB_EXPORT double fab_piece_disk_area(int i, double cx, double cy, double r);
 FAB_EXPORT double fab_coverage_batch(const double* blob, int len,
                                      const double* queries, int n, double* out);
 
+// --- settlement polygon clipping batch --------------------------------------
+// Stateless batch of (piece contour, spot disk) clipping records. `blob` packs
+// records back to back; `offsets` holds n+1 double-indices (offsets[i] starts
+// record i). Each record layout:
+//   [sx, sy, sr, nOut, nHoles, holeCount..., outer(2*nOut), holes...]
+// The spot is tessellated to `seg` convex polygon vertices (clamped 16..1024).
+// Writes the final piece-region share (outer minus holes) to outArea, plus the
+// outer-only and summed hole areas. Returns the count of positive-area records.
+FAB_EXPORT int fab_clip_batch(const double* blob, int blobLen,
+                              const int* offsets, int n, int seg,
+                              double* outArea, double* outOuter,
+                              double* outHole);
+
+// Number of OpenMP threads the clip batch will use (1 without OpenMP).
+FAB_EXPORT int fab_clip_threads();
+
 // --- allocation (WASM host uses these to grow the linear memory) -----------
 FAB_EXPORT void* fab_malloc(int bytes);
 FAB_EXPORT void fab_free(void* p);

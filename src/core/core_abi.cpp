@@ -2,6 +2,7 @@
 
 #include "core_abi.h"
 #include "core.h"
+#include "clip.h"
 
 #include <cstdlib>
 #include <cstring>
@@ -178,5 +179,22 @@ FAB_EXPORT double fab_coverage_batch(const double* blob, int len,
 
 FAB_EXPORT void* fab_malloc(int bytes) { return std::malloc((size_t)bytes); }
 FAB_EXPORT void fab_free(void* p) { std::free(p); }
+
+FAB_EXPORT int fab_clip_batch(const double* blob, int blobLen,
+                             const int* offsets, int n, int seg,
+                             double* outArea, double* outOuter,
+                             double* outHole) {
+  if (!blob || !offsets || n < 0 || !outArea) return 0;
+  if (n == 0) return 0;
+  if (offsets[n] > blobLen) return 0;
+  return clipBatchImpl(blob, blobLen, offsets, n, seg,
+                       [&](int i, double a, double o, double h) {
+                         outArea[i] = a;
+                         if (outOuter) outOuter[i] = o;
+                         if (outHole) outHole[i] = h;
+                       });
+}
+
+FAB_EXPORT int fab_clip_threads() { return fabClipThreads(); }
 
 }  // extern "C"

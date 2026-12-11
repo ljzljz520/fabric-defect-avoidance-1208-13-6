@@ -26,7 +26,8 @@ fi
 LFLAGS=""
 for sym in fab_reset fab_add_piece fab_add_spots fab_sweep \
            fab_piece_count fab_piece_area fab_piece_caught_count \
-           fab_piece_disk_area fab_coverage_batch fab_malloc fab_free; do
+           fab_piece_disk_area fab_coverage_batch fab_malloc fab_free \
+           fab_clip_batch fab_clip_threads; do
   LFLAGS="$LFLAGS -Wl,--export=$sym"
 done
 

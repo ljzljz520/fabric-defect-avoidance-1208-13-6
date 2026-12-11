@@ -10,7 +10,14 @@
     "serve": "node scripts/serve.js",
     "test:core": "g++ -O3 -std=c++17 -fopenmp test/core_check.cpp -o /tmp/fab_core_check && /tmp/fab_core_check 400000",
     "acceptance": "node scripts/acceptance.js",
+    "tags:gen": "node scripts/gen-tags.js",
+    "settlement": "node scripts/settlement-acceptance.js",
+    "test:settlement": "node --test test/settlement.test.js",
+    "test:all": "npm run test:core && npm run test:settlement",
     "e2e": "node e2e/drag.test.js"
   },
-  "gypfile": true
+  "gypfile": true,
+  "devDependencies": {
+    "node-gyp": "^13.2.0"
+  }
 }
