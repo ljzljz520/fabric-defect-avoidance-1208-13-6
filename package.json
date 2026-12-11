@@ -1,0 +1,16 @@
+{
+  "name": "fabric-spot-avoidance",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Drag pattern pieces onto a fabric roll; a native/WASM engine computes exactly which defects land inside the cut pieces.",
+  "main": "src/engine/model.js",
+  "scripts": {
+    "build:native": "node-gyp rebuild",
+    "build:wasm": "sh scripts/build_wasm.sh",
+    "serve": "node scripts/serve.js",
+    "test:core": "g++ -O3 -std=c++17 -fopenmp test/core_check.cpp -o /tmp/fab_core_check && /tmp/fab_core_check 400000",
+    "acceptance": "node scripts/acceptance.js",
+    "e2e": "node e2e/drag.test.js"
+  },
+  "gypfile": true
+}
